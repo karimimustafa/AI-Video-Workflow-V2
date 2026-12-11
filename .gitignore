@@ -1,0 +1,30 @@
+# environments and caches
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.DS_Store
+
+# machine settings and secrets
+config/settings.local.toml
+.env
+
+# media and outputs: partner footage never goes into git
+output/
+media/
+*.mp4
+*.mov
+*.mxf
+*.mkv
+*.m4v
+*.wav
+*.sqlite3
+
+# licensed fonts
+assets/fonts/*
+!assets/fonts/.gitkeep
+
+# the video team's reference files, board exports and job dumps (card text can hold names and credentials)
+kit/
+exports/
+*.board.json

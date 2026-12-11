@@ -1,0 +1,23 @@
+{
+  "subtitles": {
+    "max_lines": 2,
+    "max_chars": 40,
+    "hard_chars": 42,
+    "min_cue_seconds": 1.0,
+    "max_cue_seconds": 6.0,
+    "gap_break_seconds": 0.8,
+    "question_color": "FFF000"
+  },
+  "reading_speed": {
+    "warn_cps": 17.0,
+    "hard_cps": 20.0
+  },
+  "burn": {
+    "font": "Formular Medium",
+    "vertical_chars": 26,
+    "vertical_margin": 0.12,
+    "box_alpha": 120,
+    "leading_px": -3,
+    "fade_out_frames": 6
+  }
+}

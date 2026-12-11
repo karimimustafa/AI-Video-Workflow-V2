@@ -1,0 +1,61 @@
+# Machine settings for videoflow. Copy to config/settings.local.toml to override values on one
+# machine (that file is git-ignored). The video team's house rules are NOT here: they live in house_rules/.
+
+[models]
+# Ollama on this machine. Remote or ":cloud" models are refused.
+ollama_host = "http://localhost:11434"
+# Translation: Google's TranslateGemma, a model tuned only for translation. It gets plain text, no rules.
+translator = "translategemma:12b"
+# Everything that follows rules: master review, rule fixes, translation check, editorial.
+reviewer = "gemma3:12b"
+# Context window per request. Large windows reserve memory, 8192 is plenty for subtitle batches.
+num_ctx = 8192
+# How long Ollama keeps a model loaded after a request.
+keep_alive = "10m"
+# true: unload every Ollama model before Whisper starts (needed on 16 GB machines, harmless on 32 GB).
+unload_before_whisper = true
+# The prompt TranslateGemma was trained with. Placeholders: {src_name} {src_code} {tgt_name} {tgt_code} {text}
+translator_prompt = """You are a professional {src_name} ({src_code}) to {tgt_name} ({tgt_code}) translator. Your goal is to accurately convey the meaning and nuances of the original {src_name} text while adhering to {tgt_name} grammar, vocabulary, and cultural sensitivities.
+Produce only the {tgt_name} translation, without any additional explanations or commentary. Please translate the following {src_name} text into {tgt_name}:
+
+
+{text}"""
+
+[speech]
+# auto: mlx on Apple Silicon, openai elsewhere. Or set "mlx" / "openai" explicitly.
+backend = "auto"
+# mlx: a Hugging Face repo of OpenAI's weights converted for MLX. openai: an OpenAI model name.
+mlx_model = "mlx-community/whisper-large-v3-turbo"
+openai_model = "turbo"
+
+[video]
+# auto: h264_nvenc when ffmpeg has it, otherwise libx264.
+# libx264: CRF quality, same look on every machine (default on the Mac).
+# videotoolbox: Apple's hardware encoder, much faster, quality set by bitrate below.
+encoder = "auto"
+crf = 18
+videotoolbox_bitrate = "12M"
+font = "Formular Medium"
+fonts_dir = "assets/fonts"
+
+[pipeline]
+languages = ["pt-BR", "en-GB", "es", "fr", "de", "it"]
+# Burn subtitles for: "source" (spoken language), "all", "none", or a list such as ["en-GB", "pt-BR"].
+burn = "source"
+formats = ["horizontal", "vertical"]
+# Model suggestions on each translation (nothing is changed, the reviewer decides).
+translation_check = true
+# Optional: the video team's own SRT validator, run on every job when the file exists.
+team_validator = "kit/05_validate_srt.py"
+
+[paths]
+output = "output"
+transcripts = "output/_transcripts"
+# Worker: where source videos are found until Reach Engine fetch exists: <media>/<asset id>.<ext>
+media = "media"
+ledger = "output/_ledger.sqlite3"
+
+[trello]
+board_map = "config/trello_board.json"
+# Comments on cards are only posted when this is true AND the worker runs with --write.
+allow_writes = false

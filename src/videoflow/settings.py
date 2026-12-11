@@ -1,0 +1,69 @@
+"""Machine settings: config/settings.toml, overridden by config/settings.local.toml (git-ignored).
+
+Relative paths in the settings are resolved from the repository root, so commands work from any folder.
+"""
+from __future__ import annotations
+
+import copy
+import os
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(os.environ.get("VIDEOFLOW_ROOT") or Path(__file__).resolve().parents[2])
+
+
+class SettingsError(ValueError):
+    pass
+
+
+def _merge(base: dict, over: dict) -> dict:
+    out = copy.deepcopy(base)
+    for k, v in over.items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def is_cloud_model(name: str) -> bool:
+    n = name.lower()
+    return n.endswith(":cloud") or "-cloud" in n
+
+
+@dataclass(frozen=True)
+class Settings:
+    raw: dict
+    root: Path
+
+    def get(self, section: str, key: str):
+        try:
+            return self.raw[section][key]
+        except KeyError:
+            raise SettingsError(f"settings: missing [{section}] {key}") from None
+
+    def path(self, section: str, key: str) -> Path:
+        p = Path(os.path.expanduser(str(self.get(section, key))))
+        return p if p.is_absolute() else self.root / p
+
+    def with_overrides(self, **sections: dict) -> "Settings":
+        return Settings(_merge(self.raw, sections), self.root)
+
+
+def load(path: str | Path | None = None, local: str | Path | None = None) -> Settings:
+    base = Path(path) if path else ROOT / "config" / "settings.toml"
+    try:
+        raw = tomllib.loads(base.read_text(encoding="utf-8"))
+    except OSError as e:
+        raise SettingsError(f"{base}: cannot read ({e.strerror or e})") from e
+    except tomllib.TOMLDecodeError as e:
+        raise SettingsError(f"{base}: not valid TOML ({e})") from e
+    loc = Path(local) if local else base.with_name("settings.local.toml")
+    if loc.is_file():
+        try:
+            raw = _merge(raw, tomllib.loads(loc.read_text(encoding="utf-8")))
+        except tomllib.TOMLDecodeError as e:
+            raise SettingsError(f"{loc}: not valid TOML ({e})") from e
+    s = Settings(raw, ROOT)
+    for key in ("translator", "reviewer"):
+        if is_cloud_model(s.get("models", key)):
+            raise SettingsError(f"settings: [models] {key} = '{s.get('models', key)}' is a cloud model; only local models are allowed")
+    return s

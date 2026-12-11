@@ -1,0 +1,26 @@
+{
+  "tags": [
+    "pt-BR",
+    "en-GB",
+    "es",
+    "fr",
+    "de",
+    "it"
+  ],
+  "whisper_to_tag": {
+    "pt": "pt-BR",
+    "en": "en-GB",
+    "es": "es",
+    "fr": "fr",
+    "de": "de",
+    "it": "it"
+  },
+  "names": {
+    "pt-BR": "Brazilian Portuguese",
+    "en-GB": "British English",
+    "es": "Spanish",
+    "fr": "French",
+    "de": "German",
+    "it": "Italian"
+  }
+}

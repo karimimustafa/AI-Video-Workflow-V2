@@ -1,0 +1,126 @@
+{
+  "_comment": "Board map for the AI video worker (spec 012). IDs from the staging board export of 10 Dec 2026. The reader matches by ID and warns when a name on the board changes.",
+  "board": {
+    "id": "652d64ca09bd92135ff07d2c",
+    "short_link": "bxxsHVdE",
+    "name": "All Video Request Board - Staging"
+  },
+  "lists": {
+    "need_footage": {
+      "id": "652d64ca09bd92135ff07d2e",
+      "name": "Need Footage"
+    },
+    "footage_located": {
+      "id": "652d64ca09bd92135ff07d2f",
+      "name": "Footage Located"
+    },
+    "in_progress": {
+      "id": "652d64ca09bd92135ff07d30",
+      "name": "In Progress"
+    },
+    "awaiting_approval": {
+      "id": "652d64ca09bd92135ff07d31",
+      "name": "Awaiting Approval"
+    },
+    "approved_for_publication": {
+      "id": "65417aa7e4fe98ba2af1d601",
+      "name": "Approved for Publication"
+    }
+  },
+  "fields": {
+    "video_cut_down_required": {
+      "id": "6b116f80d2b938ac9c5374e1",
+      "name": "Video Cut Down Required"
+    },
+    "time_code_in": {
+      "id": "6b0574cc216521315c563822",
+      "name": "Time Code In"
+    },
+    "time_code_out": {
+      "id": "6b0574f4f5d3d17fbb3aa85f",
+      "name": "Time Code Out"
+    },
+    "required_16x9": {
+      "id": "653837aec4b627fe71509af7",
+      "name": "16:9  Required"
+    },
+    "required_vertical": {
+      "id": "6538d3e1cf62301fcd69eda3",
+      "name": "Vertical Required"
+    },
+    "required_4x5": {
+      "id": "6808c0cfcef22f456d9972bd",
+      "name": "4:5 Required"
+    },
+    "language_free": {
+      "id": "653835f9d93ebedbf5564fe4",
+      "name": "Language Free"
+    },
+    "language_included": {
+      "id": "653836350b9b14c0b2285341",
+      "name": "Language Included"
+    },
+    "subtitles_required": {
+      "id": "65383704322ab452f7901fa5",
+      "name": "Subtitles Required"
+    },
+    "approval_required": {
+      "id": "65383767b374bef0dcc0a2f5",
+      "name": "Approval Required"
+    },
+    "placeholder_asset_id": {
+      "id": "65401f11dce7af1462829c63",
+      "name": "Video Asset ID"
+    },
+    "collection_id": {
+      "id": "65401f05c49e6754af447161",
+      "name": "RE Collection ID"
+    },
+    "lifecycle_status": {
+      "id": "65400431eeb36485277be8d0",
+      "name": "Collection Lifecycle Status"
+    },
+    "content_title": {
+      "id": "653834ef05952ad70648512e",
+      "name": "Content Title"
+    },
+    "content_synopsis": {
+      "id": "65383565698d8d0a471105c0",
+      "name": "Content Synopsis"
+    },
+    "content_language": {
+      "id": "65b3a0da193a4f8192b59e93",
+      "name": "Content Language"
+    },
+    "content_rights_holder": {
+      "id": "654b795f2beb0fb07a21ab5e",
+      "name": "Content Rights Holder"
+    },
+    "content_publication_date": {
+      "id": "65428385bdbfc7f1b60aa617",
+      "name": "Content Publication Date"
+    }
+  },
+  "rules": {
+    "_comment": {
+      "trigger_list": "lane the worker picks jobs from",
+      "job_types": "card name prefix before the first '|'",
+      "min_duration_seconds": "house rule: every video at least 30 s (warning only)",
+      "dummy_source_ids": "placeholder source IDs typed into staging cards",
+      "three_part_timecode": "'hms' reads 00:30:00 as 30 min, 'msf' as 30 s (minutes, seconds, frames)",
+      "frame_rate": "frames per second for frame timecodes"
+    },
+    "trigger_list": "in_progress",
+    "job_types": [
+      "Video Cut Down"
+    ],
+    "min_duration_seconds": 30,
+    "dummy_source_ids": [
+      "123456",
+      "12345",
+      "1234567"
+    ],
+    "three_part_timecode": "hms",
+    "frame_rate": 25
+  }
+}

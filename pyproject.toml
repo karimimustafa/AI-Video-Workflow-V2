@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "videoflow"
+version = "2.0.0.dev0"
+description = "Local AI video workflow: football clips to reviewable, subtitled cut-downs on one Mac"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy",
+  "opencv-python-headless",
+]
+
+[project.optional-dependencies]
+# Apple Silicon (default target): Whisper on the GPU through MLX.
+mac = ["mlx-whisper"]
+# Any other machine: OpenAI's own Whisper package on PyTorch (CUDA or CPU).
+torch = ["openai-whisper"]
+
+[project.scripts]
+videoflow = "videoflow.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

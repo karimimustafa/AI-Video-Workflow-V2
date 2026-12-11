@@ -1,0 +1,90 @@
+# AI Video Workflow v2
+
+Football clips to reviewable, subtitled cut-downs on one Apple Silicon Mac, with local models only.
+
+Give it a video and a cut (or let it take a card from the video team's Trello board) and it produces:
+
+- the cut, re-encoded frame-accurately
+- subtitles in pt-BR, en-GB, es, fr, de and it (`legendas/`), checked against the team's house rules
+- a title and a 25-45-word description per language
+- subtitled videos in 16:9, 9:16 and 4:5, with the narrow formats following the speaker's face
+- `review.md`: everything a person should check before anything is delivered
+
+## How it works
+
+```
+source video ──► Whisper (full video, cached) ──► words in the cut ──► master subtitles
+                                                                         │  reviewer: names, terms, questions
+                                                                         ▼
+                          translator: TranslateGemma ◄── one language at a time
+                                                                         │  reviewer: fixes rule breaks
+                                                                         ▼
+                 house-rule checks + reviewer suggestions + editorial ──► render 16:9 / 9:16 / 4:5 ──► review.md
+```
+
+Two models share the language work:
+
+| Role | Default model | Does |
+| --- | --- | --- |
+| translator | `translategemma:12b` | Translation only, with its trained prompt. Gets no rules. |
+| reviewer | `gemma3:12b` | Master review, fixing translated blocks that break a rule, translation checks, editorial |
+
+Every model answer is checked in code before it is used, and timecodes, block counts and colours never come
+from a model. Each job runs as resumable steps: a re-run continues where the last one stopped.
+
+## Setup (Apple Silicon Mac)
+
+```
+git clone https://github.com/karimimustafa/AI-Video-Workflow-V2.git
+cd AI-Video-Workflow-V2
+bash scripts/setup_mac.sh
+```
+
+The script installs Python 3.12, ffmpeg and Ollama with Homebrew when missing, creates `.venv`, installs
+videoflow with MLX Whisper, pulls both models and runs `videoflow check`. Put the licensed Formular font
+files in `assets/fonts/`. With 32 GB, both 12B models and Whisper fit in memory together.
+
+Per-machine changes go in `config/settings.local.toml` (git-ignored), for example:
+
+```toml
+[models]
+reviewer = "gemma3:27b"      # better judgement; with the translator it fills 32 GB, so Ollama swaps models
+[video]
+encoder = "videotoolbox"     # much faster renders, bitrate-based quality
+```
+
+## Use
+
+```
+source .venv/bin/activate
+
+# one job from a local video
+videoflow run "presser.mp4" --in 00:10:38 --out 00:11:52 --name Arteta-Saka \
+    --speaker "Mikel Arteta, Arsenal manager" --names "Bukayo Saka,Arsenal" --questions
+
+videoflow run presser.mp4 --in 10:38 --out 11:52 --name Arteta-Saka --redo render --focus-x 0.35
+videoflow run match.mp4 --in 1:02:10 --out 1:02:55 --name Goal --no-subtitles --formats vertical,4x5
+
+# Trello (needs .env with TRELLO_API_KEY and TRELLO_TOKEN)
+videoflow board                      # every card in the trigger lane and why it is or is not ready
+videoflow worker                     # dry run: what the worker would take next
+videoflow worker --go                # run it (source from media/<asset id>.mp4 until Reach Engine fetch exists)
+videoflow ledger                     # cards already taken; --release CARD_ID to allow a retry
+```
+
+Outputs go to `output/<job>/`: `<job>.mp4`, `legendas/`, `horizontal/`, `vertical/`, `4x5/`,
+`<job>_editorial.md`, `report.json`, `review.md`. Jobs always end as **needs review**.
+
+## Development
+
+```
+.venv/bin/python -m unittest discover -s tests -t .
+.venv/bin/python tools/spec_coverage.py
+```
+
+Tests need only ffmpeg and OpenCV: Whisper and Ollama are faked. See `AGENTS.md` and `specs/`.
+
+## Status
+
+Spec 001 is implemented and tested with fakes. Still to do: the first real run on the Mac (AC-013), Reach
+Engine fetch and delivery, bumpers and watermark, and the open questions in `specs/001-v2-foundation/spec.md`.
