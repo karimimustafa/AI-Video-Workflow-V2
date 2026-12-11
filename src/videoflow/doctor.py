@@ -4,9 +4,11 @@ from __future__ import annotations
 import importlib.util
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 from . import house_rules
 from .models.ollama import local_models
@@ -18,10 +20,28 @@ from .video import reframe
 def _memory_gb() -> float | None:
     try:
         if sys.platform == "darwin":
-            return int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout) / 2**30
+            return int(subprocess.run(["/usr/sbin/sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout) / 2**30
         return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
     except (ValueError, OSError):
         return None
+
+
+def lock_mismatches(lock: Path) -> list[str]:
+    """Installed packages that differ from the lock file (name==version lines)."""
+    from importlib import metadata
+    out = []
+    for line in lock.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^([A-Za-z0-9_.\-]+)==([^\s;\\]+)", line)
+        if not m:
+            continue
+        name, want = m.groups()
+        try:
+            have = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            have = None
+        if have != want:
+            out.append(f"{name} {have or 'missing'} (lock: {want})")
+    return out
 
 
 def run(s: Settings, out=print) -> bool:
@@ -36,6 +56,14 @@ def run(s: Settings, out=print) -> bool:
     mem = _memory_gb()
     line(True, "Machine", f"{platform.system()} {platform.machine()}"
          + (", Apple Silicon" if apple_silicon() else "") + (f", {mem:.0f} GB memory" if mem else ""))
+    if sys.platform == "darwin":
+        ver = platform.mac_ver()[0]
+        line(ver and int(ver.split(".")[0]) >= 14, "macOS", ver + ("" if ver and int(ver.split(".")[0]) >= 14 else ": 14 or newer is needed"))
+    lock = s.root / "requirements" / ("mac.txt" if apple_silicon() else "ci.txt")
+    if lock.is_file():
+        diff = lock_mismatches(lock)
+        line(not diff, "Python packages match the lock", lock.name if not diff else
+             f"{len(diff)} differ, e.g. {'; '.join(diff[:3])}. Run: .venv/bin/pip install --require-hashes --no-deps -r requirements/{lock.name}")
     ff = shutil.which("ffmpeg")
     line(ff, "ffmpeg", "found" if ff else "missing. Mac: brew install ffmpeg")
     if ff:
@@ -57,7 +85,7 @@ def run(s: Settings, out=print) -> bool:
          "installed" if importlib.util.find_spec(mod) else f"missing: pip install -e '.[{'mac' if backend == 'mlx' else 'torch'}]'")
     host = s.get("models", "ollama_host")
     try:
-        models = local_models(host)
+        models = local_models(host, remote_ok=bool(s.raw["models"].get("ollama_remote_ok", False)))
         line(True, "Ollama", host)
         for role in ("translator", "reviewer"):
             name = s.get("models", role)

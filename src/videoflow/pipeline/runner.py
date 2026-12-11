@@ -119,7 +119,8 @@ class Job:
     # ------------------------------------------------------------------- steps
     def step_transcribe(self):
         s, spec = self.s, self.spec
-        before = (lambda: self._unloaded(unload_all(s.get("models", "ollama_host")))) \
+        remote_ok = bool(s.raw["models"].get("ollama_remote_ok", False))
+        before = (lambda: self._unloaded(unload_all(s.get("models", "ollama_host"), remote_ok))) \
             if s.get("models", "unload_before_whisper") else None
         t = transcripts.get_or_make(
             spec.video, s.path("paths", "transcripts"), self.ctx.transcriber, tuple(self.r.whisper_to_tag),
@@ -190,6 +191,7 @@ class Job:
             self.ctx.log(f"   {lang}: {e['errors']} errors, {e['warnings']} warnings, {len(e['suggestions'])} suggestions")
         validator = self.s.path("pipeline", "team_validator")
         if validator.is_file():
+            # the team's own validator script, from a path in the machine's settings (trusted, local)
             r = subprocess.run([sys.executable, str(validator), str(self.dir), src], capture_output=True, text=True)
             self.report["team_validator"] = {"passed": r.returncode == 0, "output": r.stdout.strip().splitlines()}
             self.ctx.log(f"   team validator: {'PASS' if r.returncode == 0 else 'FAIL'}")

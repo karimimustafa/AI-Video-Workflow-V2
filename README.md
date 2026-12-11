@@ -40,8 +40,9 @@ cd AI-Video-Workflow-V2
 bash scripts/setup_mac.sh
 ```
 
-The script installs Python 3.12, ffmpeg and Ollama with Homebrew when missing, creates `.venv`, installs
-videoflow with MLX Whisper, pulls both models and runs `videoflow check`. Put the licensed Formular font
+Needs macOS 14 or newer. The script installs Python 3.12, ffmpeg and Ollama with Homebrew when missing, creates
+`.venv`, installs the locked Python packages (exact versions, hashes checked; see `requirements/README.md`),
+pulls both models and runs `videoflow check`. Put the licensed Formular font
 files in `assets/fonts/`. With 32 GB, both 12B models and Whisper fit in memory together.
 
 Per-machine changes go in `config/settings.local.toml` (git-ignored), for example:
@@ -81,6 +82,9 @@ Outputs go to `output/<job>/`: `<job>.mp4`, `legendas/`, `horizontal/`, `vertica
 .venv/bin/python -m unittest discover -s tests -t .
 .venv/bin/python tools/spec_coverage.py
 ```
+
+Security checks (also run in CI): install `requirements/dev.txt`, then run pip-audit on every lock file and
+bandit on the code, as described in `requirements/README.md`.
 
 Tests need only ffmpeg and OpenCV: Whisper and Ollama are faked. See `AGENTS.md` and `specs/`.
 

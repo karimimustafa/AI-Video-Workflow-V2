@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,19 +7,26 @@ name = "videoflow"
 version = "2.0.0.dev0"
 description = "Local AI video workflow: football clips to reviewable, subtitled cut-downs on one Mac"
 requires-python = ">=3.11"
+# Exact pins (spec 002). Full, hashed lock files with every transitive package are in requirements/.
 dependencies = [
-  "numpy",
-  "opencv-python-headless",
+  "numpy==2.5.5",
+  "opencv-python-headless==5.1.0.95",
 ]
 
 [project.optional-dependencies]
 # Apple Silicon (default target): Whisper on the GPU through MLX.
-mac = ["mlx-whisper"]
+mac = ["mlx-whisper==0.4.3"]
 # Any other machine: OpenAI's own Whisper package on PyTorch (CUDA or CPU).
-torch = ["openai-whisper"]
+torch = ["openai-whisper==20250625"]
 
 [project.scripts]
 videoflow = "videoflow.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.bandit]
+# B404/B603: subprocess is used only for ffmpeg/ffprobe (resolved with shutil.which), sysctl and the team's
+# validator script, always with an argument list (never a shell), and with input files checked to exist.
+skips = ["B404", "B603"]
+exclude_dirs = ["tests", ".venv"]

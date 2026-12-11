@@ -2,8 +2,9 @@
 # machine (that file is git-ignored). The video team's house rules are NOT here: they live in house_rules/.
 
 [models]
-# Ollama on this machine. Remote or ":cloud" models are refused.
+# Ollama on this machine. ":cloud" models are always refused; another machine only with ollama_remote_ok.
 ollama_host = "http://localhost:11434"
+ollama_remote_ok = false
 # Translation: Google's TranslateGemma, a model tuned only for translation. It gets plain text, no rules.
 translator = "translategemma:12b"
 # Everything that follows rules: master review, rule fixes, translation check, editorial.

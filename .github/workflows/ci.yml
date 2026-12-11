@@ -1,7 +1,8 @@
 name: ci
 
-# Tests and the spec-coverage check on every push and pull request.
+# Tests, spec coverage and security checks on every push and pull request (specs 001, 002).
 # No GPU, Whisper or language model is needed: tests use fakes and synthetic media.
+# Actions are pinned to commit SHAs; Python packages are installed only from hashed lock files.
 on:
   push:
   pull_request:
@@ -14,15 +15,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: Install
-        run: python -m pip install -e .
+      - name: Install locked packages
+        run: python -m pip install --require-hashes --no-deps -r requirements/ci.txt
       - name: Tests
         run: python -m unittest discover -s tests -t .
       - name: Spec coverage
         run: python tools/spec_coverage.py
+
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install locked audit tools
+        run: python -m pip install --require-hashes --no-deps -r requirements/dev.txt
+      - name: Known vulnerabilities in every lock file (pip-audit)
+        run: |
+          for f in requirements/mac.txt requirements/ci.txt requirements/dev.txt; do
+            python -m pip_audit -r "$f" --disable-pip --require-hashes --progress-spinner off
+          done
+      - name: Code scan (bandit)
+        run: python -m bandit -c pyproject.toml -r src tools scripts

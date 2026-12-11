@@ -39,11 +39,13 @@ bash scripts/setup_mac.sh                        # once, on the Mac
 .venv/bin/videoflow check
 .venv/bin/python -m unittest discover -s tests -t .   # must pass before and after every change
 .venv/bin/python tools/spec_coverage.py
+.venv/bin/bandit -c pyproject.toml -r src tools scripts   # after: pip install --require-hashes --no-deps -r requirements/dev.txt
 ```
 
 ## Rules you must not break
 
-- **Local models only.** Never call a hosted AI API or a `:cloud` model. Trello and Reach Engine calls carry
+- **Local models only.** Never call a hosted AI API or a `:cloud` model; the Ollama address must stay on this
+  machine unless `ollama_remote_ok` is set for a server the team controls. Trello and Reach Engine calls carry
   job data and finished outputs, never text for an AI service.
 - **The translator gets no rules and no JSON.** Rule-following belongs to the reviewer.
 - **Model output is untrusted.** Parse it against its schema, check it in code, apply only what passes.
@@ -56,6 +58,8 @@ bash scripts/setup_mac.sh                        # once, on the Mac
 
 ## Conventions
 
-Python 3.11+, standard library first; a new dependency needs a line in the spec and in `pyproject.toml`.
+Python 3.11+ (3.12 on the Mac), standard library first. A new or updated dependency needs a line in the spec, an
+exact pin in `pyproject.toml`, regenerated hashed locks in `requirements/` and a clean pip-audit (see
+`requirements/README.md`). Never install packages outside the locks.
 Small functions; side effects (ffmpeg, files, models, network) at the edges. Messages in plain English that
 say what to do next. A test names the criteria it covers on its docstring's first line (`spec::001::AC-005`).

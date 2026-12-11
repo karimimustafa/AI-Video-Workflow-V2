@@ -1,0 +1,3 @@
+# Security and audit tools (spec 002). Compile: see requirements/README.md
+pip-audit==2.10.1
+bandit==1.9.4
