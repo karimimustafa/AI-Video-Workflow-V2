@@ -1,6 +1,6 @@
 # 002: Locked dependencies and security checks
 
-Status: Implemented, awaiting review (AC-005 manual on the Mac)
+Status: Implemented. FR-001, FR-003, FR-004 and FR-005 are superseded by spec 003 (Pixi); FR-002 stands.
 Owner: Mustafa Karimi
 Related: 001
 
@@ -24,11 +24,11 @@ and those scans must keep running on every change.
 
 ## Acceptance criteria
 
-- **AC-001** (FR-001) Every lock entry is an exact, non-pre-release pin with hashes; pyproject pins match the locks. Checked by: `tests/test_security.py`.
+- **AC-001** Superseded by spec 003. Was: (FR-001) Every lock entry is an exact, non-pre-release pin with hashes; pyproject pins match the locks. Checked by: `tests/test_security.py`.
 - **AC-002** (FR-002) Local addresses pass; file:, other schemes and remote hosts are refused unless allowed. Checked by: `tests/test_security.py`.
-- **AC-003** (FR-003) CI actions pinned to commit SHAs; installs use `--require-hashes`; pip-audit and bandit run. Checked by: `tests/test_security.py`.
-- **AC-004** (FR-004) The lock comparison names each differing or missing package. Checked by: `tests/test_security.py`.
-- **AC-005** (FR-005) Manual: on the Mac, `bash scripts/setup_mac.sh` installs from the lock and `videoflow check` shows "Python packages match the lock".
+- **AC-003** Superseded by spec 003. Was: (FR-003) CI actions pinned to commit SHAs; installs use `--require-hashes`; pip-audit and bandit run. Checked by: `tests/test_security.py`.
+- **AC-004** Superseded by spec 003. Was: (FR-004) The lock comparison names each differing or missing package. Checked by: `tests/test_security.py`.
+- **AC-005** Superseded by spec 003. Was: (FR-005) Manual: on the Mac, `bash scripts/setup_mac.sh` installs from the lock and `videoflow check` shows "Python packages match the lock".
 
 ## Results on 11 Dec 2026
 

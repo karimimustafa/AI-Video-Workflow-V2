@@ -40,9 +40,9 @@ cd AI-Video-Workflow-V2
 bash scripts/setup_mac.sh
 ```
 
-Needs macOS 14 or newer. The script installs Python 3.12, ffmpeg and Ollama with Homebrew when missing, creates
-`.venv`, installs the locked Python packages (exact versions, hashes checked; see `requirements/README.md`),
-pulls both models and runs `videoflow check`. Put the licensed Formular font
+Needs macOS 14 or newer and Homebrew. The script installs Pixi and Ollama with Homebrew, builds the environment
+from `pixi.lock` (Python 3.12.16, ffmpeg 9.1.0 and every Python package at exact versions, hashes checked),
+pulls both models and runs `pixi run check`. See `docs/dependencies.md`. Put the licensed Formular font
 files in `assets/fonts/`. With 32 GB, both 12B models and Whisper fit in memory together.
 
 Per-machine changes go in `config/settings.local.toml` (git-ignored), for example:
@@ -56,8 +56,11 @@ encoder = "videotoolbox"     # much faster renders, bitrate-based quality
 
 ## Use
 
+Run every command through Pixi (`pixi run videoflow ...`), or open a shell in the environment once with
+`pixi shell` and leave the prefix off:
+
 ```
-source .venv/bin/activate
+pixi shell
 
 # one job from a local video
 videoflow run "presser.mp4" --in 00:10:38 --out 00:11:52 --name Arteta-Saka \
@@ -79,12 +82,10 @@ Outputs go to `output/<job>/`: `<job>.mp4`, `legendas/`, `horizontal/`, `vertica
 ## Development
 
 ```
-.venv/bin/python -m unittest discover -s tests -t .
-.venv/bin/python tools/spec_coverage.py
+pixi run test                 # tests
+pixi run coverage             # every acceptance criterion has a test
+pixi run -e dev security      # pip-audit on pixi.lock + bandit on the code
 ```
-
-Security checks (also run in CI): install `requirements/dev.txt`, then run pip-audit on every lock file and
-bandit on the code, as described in `requirements/README.md`.
 
 Tests need only ffmpeg and OpenCV: Whisper and Ollama are faked. See `AGENTS.md` and `specs/`.
 

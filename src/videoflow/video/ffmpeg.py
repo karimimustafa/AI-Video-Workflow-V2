@@ -12,7 +12,7 @@ from pathlib import Path
 def need(tool: str) -> str:
     path = shutil.which(tool)
     if not path:
-        raise RuntimeError(f"{tool} not found. On a Mac: brew install ffmpeg")
+        raise RuntimeError(f"{tool} not found: run videoflow through Pixi (pixi run ...) after pixi install --locked")
     return path
 
 

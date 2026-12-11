@@ -9,60 +9,87 @@ from videoflow import doctor, settings
 from videoflow.models.ollama import ModelError, Ollama, local_models, unload_all
 
 ROOT = settings.ROOT
-LOCKS = ("mac.txt", "ci.txt", "dev.txt")
-PIN = re.compile(r"^([A-Za-z0-9_.\-]+)==([^\s;\\]+)")
+LOCK = ROOT / "pixi.lock"
+EXACT = re.compile(r"^==\d+(\.\d+)*$")
 
 
-def pins(path: Path) -> dict[str, str]:
-    return {m.group(1).lower(): m.group(2) for m in map(PIN.match, path.read_text(encoding="utf-8").splitlines()) if m}
+def lock_blocks() -> list[str]:
+    text = LOCK.read_text(encoding="utf-8")
+    return re.split(r"\n(?=- (?:conda|pypi): )", text.split("\npackages:\n", 1)[1])
 
 
 class LockTests(unittest.TestCase):
-    def test_every_package_pinned_with_hashes(self):
-        """spec::002::AC-001"""
-        for name in LOCKS:
-            text = (ROOT / "requirements" / name).read_text(encoding="utf-8")
-            blocks = [b for b in re.split(r"\n(?=[A-Za-z0-9])", text) if b.strip() and not b.startswith("#")]
-            self.assertTrue(blocks, name)
-            for b in blocks:
-                first = b.splitlines()[0]
-                self.assertRegex(first, PIN, f"{name}: not an exact pin: {first}")
-                self.assertIn("--hash=sha256:", b, f"{name}: no hash for {first}")
-                self.assertNotRegex(PIN.match(first).group(2), r"(a|b|rc|dev)\d", f"{name}: pre-release {first}")
+    def test_every_package_locked_with_hash(self):
+        """spec::003::AC-001"""
+        blocks = lock_blocks()
+        self.assertGreater(len(blocks), 100)
+        for b in blocks:
+            first = b.splitlines()[0]
+            if first.startswith("- pypi: ./"):
+                continue                              # videoflow itself, from this checkout
+            self.assertRegex(b, r"\n  sha256: [0-9a-f]{64}", f"no hash: {first}")
+            if first.startswith("- pypi:"):
+                version = re.search(r"\n  version: (\S+)", b).group(1)
+                self.assertNotRegex(version, r"(a|b|rc|dev)\d", f"pre-release: {first}")
+        self.assertIn("- conda: https://conda.anaconda.org/conda-forge/osx-arm64/ffmpeg-9.1.0-gpl", LOCK.read_text(encoding="utf-8"))
 
-    def test_pyproject_pins_match_locks(self):
-        """spec::002::AC-001"""
+    def test_pins_exact_and_consistent(self):
+        """spec::003::AC-001"""
+        pixi = tomllib.loads((ROOT / "pixi.toml").read_text(encoding="utf-8"))
+        specs = [pixi["dependencies"]["python"], pixi["dependencies"]["ffmpeg"]["version"],
+                 *pixi["target"]["mac"]["pypi-dependencies"].values(), *pixi["feature"]["dev"]["pypi-dependencies"].values()]
+        for spec in specs:
+            self.assertRegex(spec, EXACT, spec)
+        self.assertEqual(pixi["workspace"]["channels"], ["https://conda.anaconda.org/conda-forge"])
         proj = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-        direct = proj["dependencies"] + proj["optional-dependencies"]["mac"]
-        mac, ci = pins(ROOT / "requirements" / "mac.txt"), pins(ROOT / "requirements" / "ci.txt")
-        for req in direct:
+        locked = doctor.locked_pypi(LOCK)
+        wanted = proj["dependencies"] + [f"mlx-whisper{pixi['target']['mac']['pypi-dependencies']['mlx-whisper']}"]
+        for req in wanted:
             name, version = req.split("==")
-            self.assertEqual(mac[name.lower()], version, req)
-            if req in proj["dependencies"]:
-                self.assertEqual(ci[name.lower()], version, req)
+            self.assertEqual(locked[name.lower()], {version}, req)
         for req in proj["optional-dependencies"]["torch"]:
             self.assertIn("==", req)
 
-    def test_ci_actions_pinned_to_commits(self):
-        """spec::002::AC-003"""
+    def test_ci_actions_pinned_and_locked(self):
+        """spec::003::AC-003"""
         ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         uses = re.findall(r"uses:\s*(\S+)", ci)
         self.assertTrue(uses)
         for u in uses:
             self.assertRegex(u, r"@[0-9a-f]{40}$", u)
-        self.assertIn("--require-hashes", ci)
-        self.assertIn("pip_audit", ci.replace("-", "_"))
-        self.assertIn("bandit", ci)
+        self.assertIn("locked: true", ci)
+        self.assertEqual(ci.count("pixi run --locked"), 3)
+        self.assertIn("security", ci)
+        setup = (ROOT / "scripts" / "setup_mac.sh").read_text(encoding="utf-8")
+        self.assertIn("pixi install --locked", setup)
+        self.assertNotIn("curl -fsSL", setup)               # no piped installers
 
     def test_doctor_reports_lock_differences(self):
-        """spec::002::AC-004"""
+        """spec::003::AC-004"""
         with tempfile.TemporaryDirectory() as d:
-            lock = Path(d, "l.txt")
-            lock.write_text("numpy==0.0.1 \\\n    --hash=sha256:00\nnot-installed-pkg==1.0 \\\n    --hash=sha256:00\n", encoding="utf-8")
+            lock = Path(d, "pixi.lock")
+            lock.write_text("version: 7\npackages:\n- pypi: https://x/numpy-0.0.1.whl\n  name: numpy\n  version: 0.0.1\n"
+                            "  sha256: 00\n- pypi: ./\n  name: videoflow\n- pypi: https://x/n.whl\n  name: not-installed-pkg\n"
+                            "  version: '1.0'\n  sha256: 00\n", encoding="utf-8")
+            self.assertEqual(doctor.locked_pypi(lock), {"numpy": {"0.0.1"}, "not-installed-pkg": {"1.0"}})
             diff = doctor.lock_mismatches(lock)
-            self.assertEqual(len(diff), 2)
+            self.assertEqual(len(diff), 1)
             self.assertIn("lock: 0.0.1", diff[0])
-            self.assertIn("missing", diff[1])
+
+    def test_audit_tool_reads_lock(self):
+        """spec::003::AC-002"""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("audit_lock", ROOT / "tools" / "audit_lock.py")
+        try:
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+        except ModuleNotFoundError:
+            self.skipTest("pyyaml is only in the dev environment")
+        packages = mod.load()
+        self.assertEqual(mod.unhashed(packages), [])
+        req = mod.pypi_requirements(packages)
+        self.assertIn("numpy==2.5.5 --hash=sha256:", req)
+        self.assertNotIn("videoflow", req)
 
 
 class LocalOnlyTests(unittest.TestCase):

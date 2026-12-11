@@ -35,11 +35,11 @@ Models, all local:
 ## Commands
 
 ```
-bash scripts/setup_mac.sh                        # once, on the Mac
-.venv/bin/videoflow check
-.venv/bin/python -m unittest discover -s tests -t .   # must pass before and after every change
-.venv/bin/python tools/spec_coverage.py
-.venv/bin/bandit -c pyproject.toml -r src tools scripts   # after: pip install --require-hashes --no-deps -r requirements/dev.txt
+bash scripts/setup_mac.sh          # once, on the Mac
+pixi run check
+pixi run test                      # must pass before and after every change
+pixi run coverage
+pixi run -e dev security           # pip-audit on pixi.lock + bandit
 ```
 
 ## Rules you must not break
@@ -59,7 +59,7 @@ bash scripts/setup_mac.sh                        # once, on the Mac
 ## Conventions
 
 Python 3.11+ (3.12 on the Mac), standard library first. A new or updated dependency needs a line in the spec, an
-exact pin in `pyproject.toml`, regenerated hashed locks in `requirements/` and a clean pip-audit (see
-`requirements/README.md`). Never install packages outside the locks.
+exact pin (`pyproject.toml` for videoflow's own packages, `pixi.toml` for the rest), `pixi lock`, and a clean
+`pixi run -e dev security` (see `docs/dependencies.md`). Never pip-install into the environment by hand.
 Small functions; side effects (ffmpeg, files, models, network) at the edges. Messages in plain English that
 say what to do next. A test names the criteria it covers on its docstring's first line (`spec::001::AC-005`).

@@ -26,21 +26,28 @@ def _memory_gb() -> float | None:
         return None
 
 
+_PYPI = re.compile(r"^- pypi: (?!\.)\S+\n  name: (\S+)\n  version: (\S+)", re.M)
+
+
+def locked_pypi(lock: Path) -> dict[str, set[str]]:
+    """PyPI package name -> versions in pixi.lock (all platforms and environments)."""
+    out: dict[str, set[str]] = {}
+    for name, version in _PYPI.findall(lock.read_text(encoding="utf-8")):
+        out.setdefault(name.lower(), set()).add(version.strip("'\""))
+    return out
+
+
 def lock_mismatches(lock: Path) -> list[str]:
-    """Installed packages that differ from the lock file (name==version lines)."""
+    """Installed packages whose version is not the one in pixi.lock."""
     from importlib import metadata
     out = []
-    for line in lock.read_text(encoding="utf-8").splitlines():
-        m = re.match(r"^([A-Za-z0-9_.\-]+)==([^\s;\\]+)", line)
-        if not m:
-            continue
-        name, want = m.groups()
+    for name, versions in sorted(locked_pypi(lock).items()):
         try:
             have = metadata.version(name)
         except metadata.PackageNotFoundError:
-            have = None
-        if have != want:
-            out.append(f"{name} {have or 'missing'} (lock: {want})")
+            continue    # e.g. a dev-only or Mac-only package in another environment
+        if have not in versions:
+            out.append(f"{name} {have} (lock: {', '.join(sorted(versions))})")
     return out
 
 
@@ -59,13 +66,18 @@ def run(s: Settings, out=print) -> bool:
     if sys.platform == "darwin":
         ver = platform.mac_ver()[0]
         line(ver and int(ver.split(".")[0]) >= 14, "macOS", ver + ("" if ver and int(ver.split(".")[0]) >= 14 else ": 14 or newer is needed"))
-    lock = s.root / "requirements" / ("mac.txt" if apple_silicon() else "ci.txt")
+    lock = s.root / "pixi.lock"
+    in_pixi = bool(os.environ.get("PIXI_ENVIRONMENT_NAME"))
+    line(in_pixi, "Pixi environment", os.environ.get("PIXI_ENVIRONMENT_NAME", "") if in_pixi
+         else "not running inside it: use `pixi run check` (setup: bash scripts/setup_mac.sh)")
     if lock.is_file():
         diff = lock_mismatches(lock)
-        line(not diff, "Python packages match the lock", lock.name if not diff else
-             f"{len(diff)} differ, e.g. {'; '.join(diff[:3])}. Run: .venv/bin/pip install --require-hashes --no-deps -r requirements/{lock.name}")
+        line(not diff, "Python packages match pixi.lock", "" if not diff else
+             f"{len(diff)} differ, e.g. {'; '.join(diff[:3])}. Run: pixi install --locked")
     ff = shutil.which("ffmpeg")
-    line(ff, "ffmpeg", "found" if ff else "missing. Mac: brew install ffmpeg")
+    from_env = bool(ff) and Path(ff).resolve().is_relative_to(Path(sys.prefix).resolve())
+    line(ff, "ffmpeg", ("from the Pixi environment" if from_env else f"{ff} (not the locked one: use `pixi run`)")
+         if ff else "missing: pixi install --locked")
     if ff:
         filters = subprocess.run([ff, "-hide_banner", "-filters"], capture_output=True, text=True).stdout
         encoders = subprocess.run([ff, "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
@@ -82,7 +94,7 @@ def run(s: Settings, out=print) -> bool:
         backend = "mlx" if apple_silicon() else "openai"
     mod = "mlx_whisper" if backend == "mlx" else "whisper"
     line(importlib.util.find_spec(mod) is not None, f"Whisper ({backend})",
-         "installed" if importlib.util.find_spec(mod) else f"missing: pip install -e '.[{'mac' if backend == 'mlx' else 'torch'}]'")
+         "installed" if importlib.util.find_spec(mod) else "missing: pixi install --locked")
     host = s.get("models", "ollama_host")
     try:
         models = local_models(host, remote_ok=bool(s.raw["models"].get("ollama_remote_ok", False)))
@@ -94,7 +106,7 @@ def run(s: Settings, out=print) -> bool:
     except OSError:
         line(False, "Ollama", f"not reachable at {host}: start the Ollama app (brew install ollama)")
     line(reframe.MODEL.exists(), "Face model (YuNet)", str(reframe.MODEL.name))
-    line(importlib.util.find_spec("cv2") is not None, "OpenCV", "" if importlib.util.find_spec("cv2") else "pip install -e .")
+    line(importlib.util.find_spec("cv2") is not None, "OpenCV", "" if importlib.util.find_spec("cv2") else "pixi install --locked")
     fonts = s.path("video", "fonts_dir")
     try:
         font = house_rules.get().burn["font"].lower().split()[0]

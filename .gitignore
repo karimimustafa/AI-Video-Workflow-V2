@@ -28,3 +28,6 @@ assets/fonts/*
 kit/
 exports/
 *.board.json
+
+# Pixi environments (rebuilt from pixi.lock)
+.pixi/

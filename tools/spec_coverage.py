@@ -2,7 +2,7 @@
 """Every acceptance criterion in specs/*/spec.md is covered by a test or marked as a manual check.
 
 A test names what it covers on the first line of its docstring: \"\"\"spec::001::AC-003 spec::001::AC-004\"\"\".
-A manual criterion contains 'Manual:' in its spec line. Exit 1 on an uncovered criterion or an unknown id.
+A manual criterion contains 'Manual:' in its spec line; a replaced one starts with 'Superseded'. Exit 1 on an uncovered criterion or an unknown id.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def criteria() -> dict[tuple[str, str], bool]:
     for spec in sorted(ROOT.glob("specs/[0-9][0-9][0-9]-*/spec.md")):
         num = spec.parent.name[:3]
         for ac, rest in AC.findall(spec.read_text(encoding="utf-8")):
-            out[(num, ac)] = "Manual:" in rest
+            out[(num, ac)] = "Manual:" in rest or rest.strip().startswith("Superseded")
     return out
 
 
@@ -38,7 +38,7 @@ def main() -> int:
         print(f"tests name spec {num} {ac}, which does not exist")
     tested = sum(1 for k in crit if k in refs)
     manual = sum(crit.values())
-    print(f"spec-coverage: {len(crit)} criteria, {tested} tested, {manual} manual, {len(missing)} missing"
+    print(f"spec-coverage: {len(crit)} criteria, {tested} tested, {manual} manual or superseded, {len(missing)} missing"
           + ("" if not unknown else f", {len(unknown)} unknown"))
     return 1 if missing or unknown else 0
 

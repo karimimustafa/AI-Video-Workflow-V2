@@ -1,0 +1,48 @@
+# Environment for videoflow, managed by Pixi (spec 003): Python, ffmpeg and every Python package at exact
+# versions, all recorded with hashes in pixi.lock. Ollama is not part of it (a background app, see README).
+#
+#   pixi install            make the environment from pixi.lock
+#   pixi run check          is this machine ready?
+#   pixi run test           tests;  pixi run security  security checks (dev environment)
+
+[workspace]
+name = "videoflow"
+version = "2.0.0.dev0"
+# conda-forge through anaconda.org (the prefix.dev mirror is not reachable from every network)
+channels = ["https://conda.anaconda.org/conda-forge"]
+# macOS 14 (Sonoma) or newer: the locked PyTorch and MLX wheels are built for it
+platforms = [{ name = "mac", subdir = "osx-arm64", macos = "14.0" }, "linux-64"]
+requires-pixi = ">=0.86.0"
+# Only Python and ffmpeg come from conda-forge, no Python packages, so the conda-to-PyPI name map is not needed
+conda-pypi-map = false
+
+[dependencies]
+python = "==3.12.16"
+# GPL build: the only conda-forge variant with x264 (libx264 encoding); libass for burned-in subtitles.
+ffmpeg = { version = "==9.1.0", build = "gpl*" }
+
+[pypi-dependencies]
+# videoflow itself; its exact pins (numpy, opencv-python-headless) come from pyproject.toml
+videoflow = { path = ".", editable = true }
+
+[target.mac.pypi-dependencies]
+mlx-whisper = "==0.4.3"
+
+[feature.dev.pypi-dependencies]
+pip-audit = "==2.10.1"
+bandit = "==1.9.4"
+pyyaml = "==6.0.4"
+
+[environments]
+default = { solve-group = "main" }
+dev = { features = ["dev"], solve-group = "main" }
+
+[tasks]
+check = "videoflow check"
+test = "python -m unittest discover -s tests -t ."
+coverage = "python tools/spec_coverage.py"
+
+[feature.dev.tasks]
+audit = "python tools/audit_lock.py"
+bandit = "bandit -c pyproject.toml -r src tools scripts"
+security = { depends-on = ["audit", "bandit"] }
