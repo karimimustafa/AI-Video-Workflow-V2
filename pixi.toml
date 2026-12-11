@@ -10,8 +10,8 @@ name = "videoflow"
 version = "2.0.0.dev0"
 # conda-forge through anaconda.org (the prefix.dev mirror is not reachable from every network)
 channels = ["https://conda.anaconda.org/conda-forge"]
-# macOS 14 (Sonoma) or newer: the locked PyTorch and MLX wheels are built for it
-platforms = [{ name = "mac", subdir = "osx-arm64", macos = "14.0" }, "linux-64"]
+# macOS 15 (Sequoia) or newer: every Mac package must be a ready-made wheel (OpenCV 5.1 ships macOS 15+ only)
+platforms = [{ name = "mac", subdir = "osx-arm64", macos = "15.0" }, "linux-64"]
 requires-pixi = ">=0.86.0"
 # Only Python and ffmpeg come from conda-forge, no Python packages, so the conda-to-PyPI name map is not needed
 conda-pypi-map = false

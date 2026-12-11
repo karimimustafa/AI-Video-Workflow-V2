@@ -40,7 +40,7 @@ cd AI-Video-Workflow-V2
 bash scripts/setup_mac.sh
 ```
 
-Needs macOS 14 or newer and Homebrew. The script installs Pixi and Ollama with Homebrew, builds the environment
+Needs macOS 15 or newer and Homebrew. The script installs Pixi and Ollama with Homebrew, builds the environment
 from `pixi.lock` (Python 3.12.16, ffmpeg 9.1.0 and every Python package at exact versions, hashes checked),
 pulls both models and runs `pixi run check`. See `docs/dependencies.md`. Put the licensed Formular font
 files in `assets/fonts/`. With 32 GB, both 12B models and Whisper fit in memory together.

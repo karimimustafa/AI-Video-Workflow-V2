@@ -12,7 +12,7 @@ Everything videoflow runs on, except Ollama, comes from one lock file: `pixi.loc
 | every indirect package | `pixi.lock`, with sha256 | |
 | Ollama and its models | not locked: Homebrew, `ollama pull <tag>` | |
 
-Platforms: `osx-arm64` (macOS 14 or newer) and `linux-64` (CI).
+Platforms: `osx-arm64` (macOS 15 or newer) and `linux-64` (CI).
 Environments: `default` (run the workflow) and `dev` (adds the security tools).
 
 ## Daily use

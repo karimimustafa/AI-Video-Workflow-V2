@@ -33,6 +33,19 @@ class LockTests(unittest.TestCase):
                 self.assertNotRegex(version, r"(a|b|rc|dev)\d", f"pre-release: {first}")
         self.assertIn("- conda: https://conda.anaconda.org/conda-forge/osx-arm64/ffmpeg-9.1.0-gpl", LOCK.read_text(encoding="utf-8"))
 
+    def test_only_ready_made_packages(self):
+        """spec::003::AC-007"""
+        text = LOCK.read_text(encoding="utf-8")
+        pixi = tomllib.loads((ROOT / "pixi.toml").read_text(encoding="utf-8"))
+        mac = next(p for p in pixi["workspace"]["platforms"] if isinstance(p, dict) and p["subdir"] == "osx-arm64")
+        minimum = tuple(int(x) for x in mac["macos"].split("."))
+        urls = re.findall(r"^- pypi: (https://\S+)$", text, re.M)
+        self.assertTrue(urls)
+        for url in urls:
+            self.assertTrue(url.endswith(".whl"), f"source package, would be compiled on install: {url}")
+            for major, minor in re.findall(r"macosx_(\d+)_(\d+)_", url):
+                self.assertLessEqual((int(major), int(minor)), minimum, f"wheel needs a newer macOS than {mac['macos']}: {url}")
+
     def test_pins_exact_and_consistent(self):
         """spec::003::AC-001"""
         pixi = tomllib.loads((ROOT / "pixi.toml").read_text(encoding="utf-8"))

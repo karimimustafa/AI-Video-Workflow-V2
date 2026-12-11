@@ -15,7 +15,10 @@ noticing. Pixi locks Python, ffmpeg and every Python package together, for the M
 - **FR-001** `pixi.toml` pins exact versions: Python 3.12.16 and ffmpeg 9.1.0 (GPL build: x264 and libass)
   from conda-forge through `conda.anaconda.org`; mlx-whisper 0.4.3 on the Mac; pip-audit, bandit and PyYAML in
   the `dev` environment; videoflow from this checkout with its pins from `pyproject.toml`. `pixi.lock`
-  records every package (conda and PyPI, `osx-arm64` with macOS 14+ and `linux-64`) with its sha256.
+  records every package (conda and PyPI, `osx-arm64` with macOS 15+ and `linux-64`) with its sha256.
+- **FR-006** Every PyPI package in the lock is a ready-made wheel that runs on the minimum macOS; nothing is
+  compiled during install. (Added after the first Mac setup tried to compile OpenCV 5.1.0.95, which ships
+  macOS 15+ wheels only, because the lock then targeted macOS 14.)
 - **FR-002** `pixi run -e dev audit` (`tools/audit_lock.py`) fails when a locked package has no hash and runs
   pip-audit on every PyPI package in the lock; conda packages are listed for review.
 - **FR-003** CI installs with `setup-pixi` (pinned commit, Pixi 0.86.0, `locked: true`) and runs tests,
@@ -34,6 +37,7 @@ noticing. Pixi locks Python, ffmpeg and every Python package together, for the M
 - **AC-003** (FR-003) CI actions pinned to commit SHAs, `locked: true`, three `pixi run --locked` steps including
   security; the setup script uses `pixi install --locked` and no piped installer. Checked by: `tests/test_security.py`.
 - **AC-004** (FR-004) The lock comparison reads `pixi.lock` and names a differing package. Checked by: `tests/test_security.py`.
+- **AC-007** (FR-006) The lock holds no source packages and no Mac wheel needs a newer macOS than the declared minimum. Checked by: `tests/test_security.py`.
 - **AC-005** (FR-003) Manual: GitHub CI passes after the push (test and security steps).
 - **AC-006** (FR-003, FR-004) Manual: on the Mac, `bash scripts/setup_mac.sh` finishes and `pixi run check` shows the Pixi environment, ffmpeg from it with libass and VideoToolbox, and "Python packages match pixi.lock".
 

@@ -65,7 +65,7 @@ def run(s: Settings, out=print) -> bool:
          + (", Apple Silicon" if apple_silicon() else "") + (f", {mem:.0f} GB memory" if mem else ""))
     if sys.platform == "darwin":
         ver = platform.mac_ver()[0]
-        line(ver and int(ver.split(".")[0]) >= 14, "macOS", ver + ("" if ver and int(ver.split(".")[0]) >= 14 else ": 14 or newer is needed"))
+        line(ver and int(ver.split(".")[0]) >= 15, "macOS", ver + ("" if ver and int(ver.split(".")[0]) >= 15 else ": 15 or newer is needed"))
     lock = s.root / "pixi.lock"
     in_pixi = bool(os.environ.get("PIXI_ENVIRONMENT_NAME"))
     line(in_pixi, "Pixi environment", os.environ.get("PIXI_ENVIRONMENT_NAME", "") if in_pixi

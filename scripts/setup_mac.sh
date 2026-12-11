@@ -12,8 +12,8 @@ if [[ "$(uname -s)" != "Darwin" || "$(uname -m)" != "arm64" ]]; then
   exit 1
 fi
 MACOS_MAJOR="$(sw_vers -productVersion | cut -d. -f1)"
-if (( MACOS_MAJOR < 14 )); then
-  echo "macOS 14 (Sonoma) or newer is needed: the locked PyTorch and MLX packages are built for it. This Mac has $(sw_vers -productVersion)."
+if (( MACOS_MAJOR < 15 )); then
+  echo "macOS 15 (Sequoia) or newer is needed: the locked packages (OpenCV, PyTorch, MLX) are built for it. This Mac has $(sw_vers -productVersion)."
   exit 1
 fi
 
