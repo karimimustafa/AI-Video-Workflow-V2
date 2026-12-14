@@ -44,12 +44,12 @@ def review_markdown(rep: dict) -> str:
             L += [f"House rules: {e['errors']} errors, {e['warnings']} warnings"] + [f"- {x}" for x in e.get("issues", [])]
         fx = e.get("rule_fixes") or {}
         if fx.get("fixed"):
-            L += ["", "Rewritten by the reviewer model to meet a rule:", "", "| Block | Translation | Now | Problem |", "| --- | --- | --- | --- |"]
+            L += ["", "Rewritten by the language model to meet a rule:", "", "| Block | Translation | Now | Problem |", "| --- | --- | --- | --- |"]
             L += [f"| {f['block']} | {_cell(f['before'])} | {_cell(f['after'])} | {', '.join(f['problems'])} |" for f in fx["fixed"]]
-        if e.get("translated_alone"):
-            L += ["", f"Translated block by block (batch answer did not line up): {', '.join(map(str, e['translated_alone']))}"]
+        if e.get("asked_again"):
+            L += ["", f"Skipped by the model at first, asked again: {', '.join(map(str, e['asked_again']))}"]
         if e.get("suggestions"):
-            L += ["", "Reviewer suggestions (nothing changed):", "", "| Block | Type | Problem | Suggestion | Accept? |",
+            L += ["", "Model suggestions (nothing changed):", "", "| Block | Type | Problem | Suggestion | Accept? |",
                   "| --- | --- | --- | --- | --- |"]
             L += [f"| {s['block']} | {s['type']} | {_cell(s['problem'])} | {_cell(s['suggestion'])} | [ ] |" for s in e["suggestions"]]
         L.append("")

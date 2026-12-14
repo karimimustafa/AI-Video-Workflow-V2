@@ -3,7 +3,7 @@
 #   bash scripts/setup_mac.sh
 # Installs Pixi (Homebrew, if missing) and builds the environment from pixi.lock: Python, ffmpeg and every Python
 # package at the locked versions, hashes checked. Installs Ollama (if missing) with Homebrew, pulls the two
-# models named in config/settings.toml, and runs `videoflow check`.
+# model named in config/settings.toml, and runs `videoflow check`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -35,9 +35,8 @@ if ! curl -s -o /dev/null http://localhost:11434/api/tags; then
   for _ in $(seq 1 20); do curl -s -o /dev/null http://localhost:11434/api/tags && break; sleep 1; done
 fi
 
-read -r TRANSLATOR REVIEWER < <(pixi run --locked python -c "from videoflow import settings; s = settings.load(); print(s.get('models', 'translator'), s.get('models', 'reviewer'))")
-ollama pull "$TRANSLATOR"
-ollama pull "$REVIEWER"
+LLM="$(pixi run --locked python -c "from videoflow import settings; print(settings.load().get('models', 'llm'))")"
+ollama pull "$LLM"
 
 [[ -f .env ]] || cp .env.example .env
 echo

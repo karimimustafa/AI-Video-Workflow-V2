@@ -5,22 +5,15 @@
 # Ollama on this machine. ":cloud" models are always refused; another machine only with ollama_remote_ok.
 ollama_host = "http://localhost:11434"
 ollama_remote_ok = false
-# Translation: Google's TranslateGemma, a model tuned only for translation. It gets plain text, no rules.
-translator = "translategemma:12b"
-# Everything that follows rules: master review, rule fixes, translation check, editorial.
-reviewer = "gemma3:12b"
+# The one language model for every text step: master review, translation, rule fixes, checks, editorial.
+# Gemma 3 is also available on Amazon Bedrock, where the workflow is planned to run later.
+llm = "gemma3:12b"
 # Context window per request. Large windows reserve memory, 8192 is plenty for subtitle batches.
 num_ctx = 8192
-# How long Ollama keeps a model loaded after a request.
+# How long Ollama keeps the model loaded after a request.
 keep_alive = "10m"
 # true: unload every Ollama model before Whisper starts (needed on 16 GB machines, harmless on 32 GB).
 unload_before_whisper = true
-# The prompt TranslateGemma was trained with. Placeholders: {src_name} {src_code} {tgt_name} {tgt_code} {text}
-translator_prompt = """You are a professional {src_name} ({src_code}) to {tgt_name} ({tgt_code}) translator. Your goal is to accurately convey the meaning and nuances of the original {src_name} text while adhering to {tgt_name} grammar, vocabulary, and cultural sensitivities.
-Produce only the {tgt_name} translation, without any additional explanations or commentary. Please translate the following {src_name} text into {tgt_name}:
-
-
-{text}"""
 
 [speech]
 # auto: mlx on Apple Silicon, openai elsewhere. Or set "mlx" / "openai" explicitly.
@@ -44,7 +37,7 @@ languages = ["pt-BR", "en-GB", "es", "fr", "de", "it"]
 # Burn subtitles for: "source" (spoken language), "all", "none", or a list such as ["en-GB", "pt-BR"].
 burn = "source"
 formats = ["horizontal", "vertical"]
-# Model suggestions on each translation (nothing is changed, the reviewer decides).
+# Model suggestions on each translation (nothing is changed, a person decides).
 translation_check = true
 # Optional: the video team's own SRT validator, run on every job when the file exists.
 team_validator = "kit/05_validate_srt.py"

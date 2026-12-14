@@ -1,4 +1,4 @@
-"""Editorial text per language: one title and one 25-45-word description, written by the reviewer model and
+"""Editorial text per language: one title and one 25-45-word description, written by the language model and
 checked in code (word count, no full stop in the title, 'Liverpool FC'). Up to three retries with the problems."""
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def problems(title: str, desc: str, liverpool: bool) -> list[str]:
     return p
 
 
-def write(transcript: str, lang: str, reviewer, rules: HouseRules, speaker: str = "", context: str = "") -> dict:
+def write(transcript: str, lang: str, llm, rules: HouseRules, speaker: str = "", context: str = "") -> dict:
     liverpool = "liverpool" in f"{transcript} {speaker} {context}".lower()
     system = "\n".join(x for x in [
         rules.role,
@@ -44,7 +44,7 @@ def write(transcript: str, lang: str, reviewer, rules: HouseRules, speaker: str 
     user = f"Transcript:\n{transcript[:6000]}"
     best, last = {"title": "", "description": ""}, ["no answer"]
     for _ in range(4):
-        d = reviewer.json(system, user + (f"\n\nFix these problems in your previous answer: {'; '.join(last)}"
+        d = llm.json(system, user + (f"\n\nFix these problems in your previous answer: {'; '.join(last)}"
                                           if last != ["no answer"] else ""), SCHEMA)
         if not d:
             continue

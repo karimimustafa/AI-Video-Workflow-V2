@@ -1,10 +1,10 @@
-"""Everything the reviewer model (Gemma) does with subtitles. Every answer is checked in code first.
+"""Review steps done by the language model (Gemma 3). Every answer is checked in code first.
 
 review_master     fixes names, football terms, punctuation and mishearings in Whisper's master; marks
                   journalist questions (optional). A change that rewrites too much is listed, not applied.
 fix_rules         rewrites translated blocks that break a house rule (too long, too fast, a required name or
                   number missing). A rewrite is applied only when it fixes the problem without a new one.
-check_translation compares each translation with the master and only suggests fixes for the reviewer.
+check_translation compares each translation with the master and only suggests fixes for the llm.
 """
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ def _question_runs(cues: list[Cue], marked: list[int], gap: float = 0.5) -> tupl
     return kept, dropped
 
 
-def review_master(cues: list[Cue], lang: str, reviewer, rules: HouseRules, names: list[str], speaker: str = "",
+def review_master(cues: list[Cue], lang: str, llm, rules: HouseRules, names: list[str], speaker: str = "",
                   context: str = "", questions: bool = False, batch: int = 15, min_similarity: float = 0.6):
     system = system_text(
         rules, lang,
@@ -80,7 +80,7 @@ def review_master(cues: list[Cue], lang: str, reviewer, rules: HouseRules, names
     proposed = []
     for i in range(0, len(cues), batch):
         lo, hi = i + 1, min(i + batch, len(cues))
-        d = reviewer.json(system, "\n".join(f"{k}: {cues[k - 1].flat}" for k in range(lo, hi + 1)), MASTER_SCHEMA)
+        d = llm.json(system, "\n".join(f"{k}: {cues[k - 1].flat}" for k in range(lo, hi + 1)), MASTER_SCHEMA)
         for c in d.get("corrections") or []:
             b = _int(c.get("block")) if isinstance(c, dict) else None
             if b is None or not lo <= b <= hi:
@@ -130,7 +130,7 @@ def _block_problems(k: int, cue: Cue, master: list[Cue], names: list[str], rules
             for _ in [0] if numbers(master[k - 1].flat) - numbers(cue.flat)]
 
 
-def fix_rules(master: list[Cue], cues: list[Cue], src: str, tgt: str, reviewer, rules: HouseRules,
+def fix_rules(master: list[Cue], cues: list[Cue], src: str, tgt: str, llm, rules: HouseRules,
               names: list[str], skip: list[int] = (), rounds: int = 2) -> tuple[list[Cue], dict]:
     out = list(cues)
     log = {"fixed": [], "unfixed": []}
@@ -154,7 +154,7 @@ def fix_rules(master: list[Cue], cues: list[Cue], src: str, tgt: str, reviewer, 
         user = "\n\n".join(f"Block {k}\nMaster: {master[k - 1].flat}\nSubtitle: {out[k - 1].flat}\n"
                            f"Problems: {'; '.join(x.message for x in p)}\nLimit: {_limit(out[k - 1], rules)} characters"
                            for k, p in todo.items())
-        d = reviewer.json(system, user, FIX_SCHEMA)
+        d = llm.json(system, user, FIX_SCHEMA)
         for f in d.get("fixes") or []:
             k = _int(f.get("block")) if isinstance(f, dict) else None
             text = _clean(f.get("text")) if isinstance(f, dict) else ""
@@ -181,7 +181,7 @@ CHECK_SCHEMA = {"type": "object", "required": ["issues"], "properties": {"issues
         "suggestion": {"type": "string"}}}}}}
 
 
-def check_translation(master: list[Cue], cues: list[Cue], src: str, tgt: str, reviewer, rules: HouseRules,
+def check_translation(master: list[Cue], cues: list[Cue], src: str, tgt: str, llm, rules: HouseRules,
                       names: list[str], context: str = "", batch: int = 12) -> list[dict]:
     system = system_text(
         rules, tgt,
@@ -195,7 +195,7 @@ def check_translation(master: list[Cue], cues: list[Cue], src: str, tgt: str, re
     for i in range(0, min(len(master), len(cues)), batch):
         lo, hi = i + 1, min(i + batch, len(master), len(cues))
         user = "\n".join(f"{k}: MASTER: {master[k - 1].flat}\n{k}: SUBTITLE: {cues[k - 1].flat}" for k in range(lo, hi + 1))
-        d = reviewer.json(system, user, CHECK_SCHEMA)
+        d = llm.json(system, user, CHECK_SCHEMA)
         if not d:
             found.append({"block": 0, "type": "check", "problem": f"no readable answer for blocks {lo}-{hi}", "suggestion": ""})
         for it in d.get("issues") or []:

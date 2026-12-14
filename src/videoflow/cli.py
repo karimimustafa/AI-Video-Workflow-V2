@@ -14,7 +14,7 @@ import sys
 
 from . import doctor, house_rules
 from . import settings as settings_mod
-from .models.offline import OfflineReviewer, OfflineTranslator
+from .models.offline import OfflineLLM
 from .models.ollama import Models
 from .pipeline.job import JobSpec, safe_name
 from .pipeline.runner import STEPS, Context, run_job
@@ -25,7 +25,7 @@ from .trello.cards import card_jobs
 
 def _context(s, offline: bool, transcriber=None) -> Context:
     from .speech.whisper import from_settings
-    models = Models(OfflineTranslator(), OfflineReviewer()) if offline else Models.from_settings(s)
+    models = Models(OfflineLLM()) if offline else Models.from_settings(s)
     return Context(s, house_rules.get(), models, transcriber or from_settings(s))
 
 
@@ -133,7 +133,7 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("--name", help="job name (default: <video>_<mm>m<ss>s)")
     r.add_argument("--speaker", default="", help="name, role, club")
     r.add_argument("--context", default="", help="true facts only, e.g. press conference before X v Y")
-    r.add_argument("--names", default="", help="comma-separated names (spelling for Whisper and the reviewer)")
+    r.add_argument("--names", default="", help="comma-separated names (spelling for Whisper and the language model)")
     r.add_argument("--langs", help="languages to deliver (default: settings)")
     r.add_argument("--language", help="spoken language, instead of detecting it")
     r.add_argument("--questions", action="store_true", help="press conference: mark journalist questions yellow")

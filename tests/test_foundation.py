@@ -12,26 +12,30 @@ from videoflow.speech import whisper
 
 
 class SettingsTests(unittest.TestCase):
-    def test_roles_and_local_override(self):
-        """spec::001::AC-001"""
+    def test_one_model_and_local_override(self):
+        """spec::001::AC-001 spec::005::AC-001"""
         with tempfile.TemporaryDirectory() as d:
             base = Path(d, "settings.toml")
             shutil.copy(settings.ROOT / "config" / "settings.toml", base)
-            Path(d, "settings.local.toml").write_text('[models]\nreviewer = "gemma3:27b"\n', encoding="utf-8")
+            self.assertEqual(settings.load(base).get("models", "llm"), "gemma3:12b")
+            Path(d, "settings.local.toml").write_text('[models]\nllm = "gemma3:27b"\n', encoding="utf-8")
             s = settings.load(base)
-            self.assertEqual(s.get("models", "translator"), "translategemma:12b")
-            self.assertEqual(s.get("models", "reviewer"), "gemma3:27b")
+            self.assertEqual(s.get("models", "llm"), "gemma3:27b")
             self.assertEqual(s.get("speech", "backend"), "auto")     # untouched keys kept
             m = Models.from_settings(s)
-            self.assertEqual((m.translator.model, m.reviewer.model), ("translategemma:12b", "gemma3:27b"))
-            self.assertEqual(m.reviewer.num_ctx, 8192)
+            self.assertEqual(m.llm.model, "gemma3:27b")
+            self.assertEqual(m.llm.num_ctx, 8192)
+            self.assertEqual(list(m.summary()), ["llm"])
+            Path(d, "settings.local.toml").write_text('[models]\ntranslator = "translategemma:12b"\n', encoding="utf-8")
+            with self.assertRaisesRegex(settings.SettingsError, "no longer used"):
+                settings.load(base)
 
     def test_cloud_models_refused(self):
         """spec::001::AC-001"""
         with tempfile.TemporaryDirectory() as d:
             base = Path(d, "settings.toml")
             shutil.copy(settings.ROOT / "config" / "settings.toml", base)
-            Path(d, "settings.local.toml").write_text('[models]\ntranslator = "gpt-oss:120b-cloud"\n', encoding="utf-8")
+            Path(d, "settings.local.toml").write_text('[models]\nllm = "gpt-oss:120b-cloud"\n', encoding="utf-8")
             with self.assertRaises(settings.SettingsError):
                 settings.load(base)
         with self.assertRaises(ModelError):
@@ -75,19 +79,16 @@ class OllamaClientTests(unittest.TestCase):
     def setUp(self):
         fakes.Handler.mode, fakes.Handler.seen = "ok", []
 
-    def test_translator_gets_plain_prompt_reviewer_gets_schema(self):
-        """spec::001::AC-001 spec::001::AC-005"""
-        t = Ollama("translategemma:12b", self.host)
-        self.assertEqual(t.text("x into German:\n\n\nHello"), "T Hello")
-        body = fakes.Handler.seen[-1]
-        self.assertEqual([m["role"] for m in body["messages"]], ["user"])
-        self.assertNotIn("format", body)
-        self.assertEqual(body["options"]["num_ctx"], 8192)
-        r = Ollama("gemma3:12b", self.host)
-        d = r.json("sys", "1: Hi", {"type": "object", "required": ["issues"], "properties": {}})
+    def test_json_requests(self):
+        """spec::001::AC-001"""
+        llm = Ollama("gemma3:12b", self.host)
+        d = llm.json("sys", "1: Hi", {"type": "object", "required": ["issues"], "properties": {}})
         self.assertEqual(d["issues"][0]["block"], 1)
-        self.assertEqual([m["role"] for m in fakes.Handler.seen[-1]["messages"]], ["system", "user"])
-        self.assertEqual(t.usage.calls, 1)
+        body = fakes.Handler.seen[-1]
+        self.assertEqual([m["role"] for m in body["messages"]], ["system", "user"])
+        self.assertEqual(body["format"]["required"], ["issues"])
+        self.assertEqual(body["options"]["num_ctx"], 8192)
+        self.assertEqual(llm.usage.calls, 1)
 
     def test_errors_are_plain(self):
         """spec::001::AC-001"""
@@ -97,8 +98,8 @@ class OllamaClientTests(unittest.TestCase):
         fakes.Handler.mode = "bad_json"
         self.assertEqual(Ollama("gemma3:12b", self.host).json("s", "u", {"required": ["x"]}), {})
         with self.assertRaisesRegex(ModelError, "Start the Ollama app"):
-            Ollama("m", "http://127.0.0.1:9", timeout=2).text("x")
-        self.assertEqual(local_models(self.host), ["translategemma:12b", "gemma3:12b"])
+            Ollama("m", "http://127.0.0.1:9", timeout=2).json("s", "u", {})
+        self.assertEqual(local_models(self.host), ["gemma3:12b"])
         self.assertEqual(unload_all("http://127.0.0.1:9"), [])
 
 

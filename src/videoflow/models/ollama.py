@@ -1,8 +1,6 @@
-"""Client for the local Ollama server. Two roles use it:
-
-- translator (TranslateGemma): plain text in, plain text out, through `text()`;
-- reviewer (Gemma): instructions plus a JSON schema, through `json()`; every answer is parsed and checked by
-  the caller, never applied blindly.
+"""Client for the local Ollama server, used for every text step with one model (Gemma 3, spec 005):
+instructions plus a JSON schema in, a JSON object out through `json()`. Every answer is parsed and checked
+by the caller, never applied blindly.
 
 Only the configured host is contacted, and check_host() allows only http(s) on this machine unless the
 settings say otherwise (that is why the urlopen calls below carry "nosec B310"). Cloud models are refused.
@@ -50,11 +48,6 @@ class Ollama:
             raise ModelError(str(e)) from None
 
     # ------------------------------------------------------------------ calls
-    def text(self, prompt: str) -> str:
-        """One user message, no system prompt, plain-text answer (TranslateGemma's trained format)."""
-        body = self._body([{"role": "user", "content": prompt}])
-        return self._chat(body)
-
     def json(self, system: str, user: str, schema: dict) -> dict:
         """Instructions + content, answer constrained to `schema`. Returns {} when the answer is not a JSON object."""
         body = self._body([{"role": "system", "content": system}, {"role": "user", "content": user}])
@@ -121,16 +114,14 @@ def unload_all(host: str, remote_ok: bool = False) -> list[str]:
 
 @dataclass
 class Models:
-    """The two model roles of a job."""
-    translator: object
-    reviewer: object
+    """The language model of a job (one model for every text step)."""
+    llm: object
 
     @classmethod
     def from_settings(cls, s: Settings) -> "Models":
-        kw = dict(host=s.get("models", "ollama_host"), num_ctx=int(s.get("models", "num_ctx")),
-                  keep_alive=str(s.get("models", "keep_alive")), remote_ok=bool(s.raw["models"].get("ollama_remote_ok", False)))
-        return cls(Ollama(s.get("models", "translator"), **kw), Ollama(s.get("models", "reviewer"), **kw))
+        return cls(Ollama(s.get("models", "llm"), host=s.get("models", "ollama_host"), num_ctx=int(s.get("models", "num_ctx")),
+                          keep_alive=str(s.get("models", "keep_alive")),
+                          remote_ok=bool(s.raw["models"].get("ollama_remote_ok", False))))
 
     def summary(self) -> dict:
-        return {role: {"model": m.model, "calls": m.usage.calls, "seconds": round(m.usage.seconds, 1)}
-                for role, m in (("translator", self.translator), ("reviewer", self.reviewer))}
+        return {"llm": {"model": self.llm.model, "calls": self.llm.usage.calls, "seconds": round(self.llm.usage.seconds, 1)}}

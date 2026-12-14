@@ -99,10 +99,9 @@ def run(s: Settings, out=print) -> bool:
     try:
         models = local_models(host, remote_ok=bool(s.raw["models"].get("ollama_remote_ok", False)))
         line(True, "Ollama", host)
-        for role in ("translator", "reviewer"):
-            name = s.get("models", role)
-            have = name in models or f"{name}:latest" in models
-            line(have, f"Model for {role}", name if have else f"{name} not pulled: ollama pull {name}")
+        name = s.get("models", "llm")
+        have = name in models or f"{name}:latest" in models
+        line(have, "Language model", name if have else f"{name} not pulled: ollama pull {name}")
     except OSError:
         line(False, "Ollama", f"not reachable at {host}: start the Ollama app (brew install ollama)")
     line(reframe.MODEL.exists(), "Face model (YuNet)", str(reframe.MODEL.name))

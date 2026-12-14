@@ -54,7 +54,7 @@ class PipelineTests(unittest.TestCase):
         fakes.Handler.mode, fakes.Handler.seen = "ok", []
 
     def test_full_job_resume_redo_and_failure(self):
-        """spec::001::AC-003 spec::001::AC-004 spec::001::AC-007 spec::001::AC-009 spec::001::AC-010"""
+        """spec::001::AC-003 spec::001::AC-004 spec::001::AC-007 spec::001::AC-009 spec::001::AC-010 spec::005::AC-001 spec::005::AC-003"""
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             s = temp_settings(d, self.host)
@@ -79,9 +79,11 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue((job / "4x5" / "Arteta-Saka_en-GB_legendado_4x5.mp4").exists())
             self.assertTrue((job / "vertical" / "Arteta-Saka_thumbnail.jpg").exists())
             self.assertIn("**Título:**", (job / "Arteta-Saka_editorial.md").read_text(encoding="utf-8"))
-            self.assertIn("Reviewer suggestions", (job / "review.md").read_text(encoding="utf-8"))
-            self.assertEqual(rep["models"]["translator"]["model"], "translategemma:12b")
-            self.assertGreater(rep["models"]["reviewer"]["calls"], 0)
+            self.assertIn("Model suggestions", (job / "review.md").read_text(encoding="utf-8"))
+            self.assertEqual(list(rep["models"]), ["llm"])
+            self.assertEqual(rep["models"]["llm"]["model"], "gemma3:12b")
+            self.assertGreater(rep["models"]["llm"]["calls"], 0)
+            self.assertEqual({b["model"] for b in fakes.Handler.seen if "model" in b}, {"gemma3:12b"})
             self.assertEqual(whisper.calls[0]["allowed"], ("pt", "en", "es", "fr", "de", "it"))
             self.assertIsNotNone(whisper.calls[0]["detect_wav"])
 

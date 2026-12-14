@@ -13,7 +13,7 @@ DESC = ("Mikel Arteta discusses Bukayo Saka's fitness ahead of the weekend, expl
 
 
 class Handler(BaseHTTPRequestHandler):
-    mode = "ok"        # ok | merge | long | bad_json | not_pulled
+    mode = "ok"        # ok | skip | long | bad_json | not_pulled
     seen: list = []
 
     def log_message(self, *a):
@@ -28,7 +28,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/api/tags":
-            self._send(200, {"models": [{"name": "translategemma:12b"}, {"name": "gemma3:12b"}]})
+            self._send(200, {"models": [{"name": "gemma3:12b"}]})
         elif self.path == "/api/ps":
             self._send(200, {"models": []})
         else:
@@ -41,22 +41,20 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": f"model \"{body['model']}\" not found, try pulling it first"})
         if self.path == "/api/generate":
             return self._send(200, {})
-        if "format" not in body:                                   # translator: plain text
-            text = body["messages"][0]["content"].split("\n\n\n", 1)[1]
-            lines = text.split("\n")
-            if Handler.mode == "merge" and len(lines) > 1:
-                out = " ".join(lines)
-            elif Handler.mode == "long":
-                out = "\n".join("Jonas Keller hat heute Abend ganze neunzig Minuten durchgespielt nach langer, langer Pause"
-                                if "Keller" in l else "T " + l for l in lines)
-            else:
-                out = "\n".join("T " + l for l in lines)
-            return self._send(200, {"message": {"content": out}})
         if Handler.mode == "bad_json":
             return self._send(200, {"message": {"content": "not json"}})
         req = body["format"]["required"]
         user = body["messages"][1]["content"]
-        if "corrections" in req:
+        if "translations" in req:
+            blocks = re.findall(r"^(\d+) \(max \d+\): (.*)$", user, re.M)
+            if Handler.mode == "skip" and len(blocks) > 1:
+                blocks = blocks[:-1]                               # the model forgets the last block once
+                Handler.mode = "ok"
+            out = [{"block": int(k), "text": ("Jonas Keller hat heute Abend ganze neunzig Minuten durchgespielt nach "
+                                              "langer, langer Pause") if Handler.mode == "long" and "Keller" in t else "T " + t}
+                   for k, t in blocks]
+            content = {"translations": out + [{"block": 999, "text": "out of range"}]}
+        elif "corrections" in req:
             first = user.split("\n")[0]
             n, text = first.split(": ", 1)
             content = {"corrections": [{"block": int(n), "text": text.replace("Sacca", "Saka"), "reason": "name"},

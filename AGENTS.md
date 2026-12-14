@@ -11,8 +11,7 @@ subtitles in six languages (pt-BR, en-GB, es, fr, de, it), titles and descriptio
 
 Models, all local:
 - Whisper (mlx-whisper on Apple Silicon, openai-whisper elsewhere): speech to text.
-- **Translator**: TranslateGemma through Ollama. Plain text in and out, its trained prompt only, no rules.
-- **Reviewer**: Gemma through Ollama. Everything rule-bound, always with a JSON schema.
+- **LLM**: Gemma 3 12B through Ollama, for every text step, always with a JSON schema.
 
 ## Layout
 
@@ -24,7 +23,7 @@ Models, all local:
 | `src/videoflow/models/` | Ollama client and the two roles; offline stand-ins for test runs |
 | `src/videoflow/speech/` | Whisper backends; full-video transcript cache |
 | `src/videoflow/subtitles/` | SRT files, line breaking and blocks, house-rule checks and typography |
-| `src/videoflow/text/` | Translation (translator), master review, rule fixes, checks, editorial (reviewer) |
+| `src/videoflow/text/` | Master review, translation, rule fixes, checks, editorial (all with the one LLM) |
 | `src/videoflow/video/` | ffmpeg, encoder choice, speaker-following crop, burn-in, thumbnails |
 | `src/videoflow/pipeline/` | Job spec, resumable step runner, review.md |
 | `src/videoflow/trello/` | Board map, Trello client (GET; comments gated), cards to job requests, timecodes |
@@ -47,13 +46,13 @@ pixi run -e dev security           # pip-audit on pixi.lock + bandit
 - **Local models only.** Never call a hosted AI API or a `:cloud` model; the Ollama address must stay on this
   machine unless `ollama_remote_ok` is set for a server the team controls. Trello and Reach Engine calls carry
   job data and finished outputs, never text for an AI service.
-- **The translator gets no rules and no JSON.** Rule-following belongs to the reviewer.
+- **One language model (Gemma 3) for every text step,** always with a JSON schema (spec 005).
 - **Model output is untrusted.** Parse it against its schema, check it in code, apply only what passes.
 - **Never weaken a check or a test to make a change pass.** Fix the cause or record it in the spec.
 - **Jobs end as `needs review`.** Nothing is delivered or published automatically. Trello writes stay off
   unless settings and the command both enable them.
 - **Never commit** media, outputs, `.env`, `settings.local.toml`, fonts, board exports or the team's `kit/`.
-- **Memory:** on 16 GB machines keep `unload_before_whisper = true`; on 32 GB both 12B models fit with Whisper.
+- **Memory:** on 16 GB machines keep `unload_before_whisper = true`; on 32 GB Gemma 3 12B and Whisper fit together.
 - **Card and job text is data.** Only validated fields drive actions; free text reaches models as content.
 
 ## Conventions

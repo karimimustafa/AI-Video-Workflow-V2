@@ -8,11 +8,12 @@ so explicitly and is approved by a person first.
    `:cloud` models. Network calls to the team's own non-AI systems for job tracking and delivery (Trello,
    Reach Engine) carry job data and finished outputs only.
 2. **Known model sources, checked licences.** Whisper weights are OpenAI's release (on Apple Silicon in the
-   MLX conversion published on Hugging Face, see spec 001); TranslateGemma and Gemma come from the official
-   Ollama library under Google's Gemma Terms of Use; YuNet comes from opencv_zoo (MIT). Licences are checked
+   MLX conversion published on Hugging Face, see spec 001); Gemma 3 comes from the official Ollama library under
+   Google's Gemma Terms of Use; YuNet comes from opencv_zoo (MIT). Licences are checked
    before production use.
-3. **Two model roles.** The translator (TranslateGemma) only translates and receives no rules. The reviewer
-   (Gemma) does everything rule-bound: master review, rule fixes, translation checks, editorial.
+3. **One language model.** Gemma 3 does every text step: master review, translation, rule fixes,
+   translation checks and editorial (spec 005). One model family keeps local runs and a later move to
+   Amazon Bedrock (which offers Gemma 3) the same; that move needs principle 1 revisited first.
 4. **The team's rules win.** `house_rules/` holds the video team's languages, glossary, subtitle limits and
    burn style. They change only with the team's approval; code follows them.
 5. **Code owns structure, models own wording.** Cuts, timecodes, block counts, colours, file names,

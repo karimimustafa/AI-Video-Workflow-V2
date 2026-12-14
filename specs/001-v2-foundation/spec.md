@@ -1,6 +1,8 @@
 # 001: v2 foundation: Apple Silicon, two-model setup, Trello worker
 
-Status: Implemented, awaiting review and the manual checks AC-013 and AC-014 on the company Mac
+Status: Implemented, awaiting review and the manual checks AC-013 and AC-014 on the company Mac.
+The two-model setup (translator TranslateGemma + reviewer Gemma: FR-001 roles, FR-005, AC-005) is superseded
+by spec 005: Gemma 3 does every text step.
 Owner: Mustafa Karimi
 Related: v1 repository `AI-Video-Workflow` (reference only, no code imported); project notes "Trello + Reach
 Engine integration plan"
@@ -61,7 +63,7 @@ organised as a package with explicit, resumable steps and a Trello worker.
   second cut of the same video reuses the transcript. Checked by: `tests/test_foundation.py`, `tests/test_pipeline.py`.
 - **AC-004** (FR-004) Blocks follow the house limits; corrections applied or rejected as specified; questions
   only when enabled. Checked by: `tests/test_text.py`, `tests/test_pipeline.py`.
-- **AC-005** (FR-005) The translator prompt has no house rules; one call per batch; a line-count mismatch
+- **AC-005** Superseded by spec 005. Was: (FR-005) The translator prompt has no house rules; one call per batch; a line-count mismatch
   falls back to single blocks; timecodes and colours from the master. Checked by: `tests/test_text.py`.
 - **AC-006** (FR-006) A fix that removes the problem is applied; one that drops a required name is not and is
   listed. Checked by: `tests/test_text.py`.
@@ -76,7 +78,7 @@ organised as a package with explicit, resumable steps and a Trello worker.
   unretried comments. Checked by: `tests/test_trello.py`, `tests/test_pipeline.py`.
 - **AC-012** (FR-012) Missing media reported; dry run changes nothing; `--write` refused without
   `allow_writes`; `--go` runs the job to `needs review`; the card is not taken twice. Checked by: `tests/test_pipeline.py`.
-- **AC-013** (FR-003, FR-005, FR-006, FR-009) Manual: on the M1 Max, one public press-conference clip runs end to end with mlx-whisper, translategemma:12b and gemma3:12b; review the six SRTs, the 16:9 and 9:16 videos and the timings in report.json.
+- **AC-013** (FR-003, FR-005, FR-006, FR-009) Manual: on the M1 Max, one public press-conference clip runs end to end with mlx-whisper and gemma3:12b; review the six SRTs, the 16:9 and 9:16 videos and the timings in report.json.
 - **AC-014** (FR-013, FR-014) Manual: on a fresh Mac account, `bash scripts/setup_mac.sh` ends with `videoflow check` reporting Ready (font optional).
 
 ## Out of scope
@@ -89,9 +91,8 @@ ball; posting card comments on the production board; translation-quality evaluat
 - [ ] Company approval to install and run this on the company Mac, and for staging access (Valery / infra).
 - [ ] Constitution 2: are the MLX-converted Whisper weights (`mlx-community/whisper-large-v3-turbo`, converted
       from OpenAI's release) acceptable, or should they be converted in-house from OpenAI's files? (Mustafa / team)
-- [ ] Gemma Terms of Use acceptable for this use (TranslateGemma and Gemma). (company)
-- [ ] Confirm the Ollama tags `translategemma:12b` and `gemma3:12b` on the Mac, and TranslateGemma's prompt
-      against its model card (it lives in settings, so a change needs no code). (Mustafa, on the Mac)
+- [ ] Gemma Terms of Use acceptable for this use (Gemma 3). (company)
+- [ ] Confirm the Ollama tag `gemma3:12b` on the Mac. (Mustafa, on the Mac)
 - [ ] 4:5 house style: v2 uses the vertical subtitle settings (26 characters, 12% margin). (video team)
 - [ ] VideoToolbox quality: is 12 Mb/s enough, or keep libx264 CRF 18 as the default? (video team)
 - [ ] Timecode format on cards: HH:MM:SS or MM:SS:FF. (video team)

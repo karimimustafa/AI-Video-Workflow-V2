@@ -122,7 +122,7 @@ class LocalOnlyTests(unittest.TestCase):
             unload_all("http://evil.example.com")
         srv, host = fakes.ollama()
         try:
-            self.assertEqual(Ollama("gemma3:12b", host).text("a into b:\n\n\nx"), "T x")   # 127.0.0.1 is fine
+            self.assertEqual(Ollama("gemma3:12b", host).json("s", "1: x", {"required": ["issues"]})["issues"][0]["block"], 1)   # 127.0.0.1 is fine
         finally:
             srv.shutdown()
             srv.server_close()

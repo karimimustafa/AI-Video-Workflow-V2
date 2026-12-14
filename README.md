@@ -14,20 +14,18 @@ Give it a video and a cut (or let it take a card from the video team's Trello bo
 
 ```
 source video ──► Whisper (full video, cached) ──► words in the cut ──► master subtitles
-                                                                         │  reviewer: names, terms, questions
+                                                                         │  Gemma 3: names, terms, questions
                                                                          ▼
-                          translator: TranslateGemma ◄── one language at a time
-                                                                         │  reviewer: fixes rule breaks
+                                       Gemma 3: translation, one language at a time
+                                                                         │  Gemma 3: rewrites blocks that break a rule
                                                                          ▼
-                 house-rule checks + reviewer suggestions + editorial ──► render 16:9 / 9:16 / 4:5 ──► review.md
+                 house-rule checks + model suggestions + editorial ──► render 16:9 / 9:16 / 4:5 ──► review.md
 ```
 
-Two models share the language work:
-
-| Role | Default model | Does |
-| --- | --- | --- |
-| translator | `translategemma:12b` | Translation only, with its trained prompt. Gets no rules. |
-| reviewer | `gemma3:12b` | Master review, fixing translated blocks that break a rule, translation checks, editorial |
+One language model, **Gemma 3 12B** (`gemma3:12b` in Ollama), does every text step: master review,
+translation (with the house rules and football glossary in its instructions), rewriting blocks that break a
+rule, translation checks and editorial. Gemma 3 is also offered on Amazon Bedrock, where the workflow is
+planned to run later.
 
 Every model answer is checked in code before it is used, and timecodes, block counts and colours never come
 from a model. Each job runs as resumable steps: a re-run continues where the last one stopped.
@@ -42,14 +40,14 @@ bash scripts/setup_mac.sh
 
 Needs macOS 15 or newer and Homebrew. The script installs Pixi and Ollama with Homebrew, builds the environment
 from `pixi.lock` (Python 3.12.16, ffmpeg 9.1.0 and every Python package at exact versions, hashes checked),
-pulls both models and runs `pixi run check`. See `docs/dependencies.md`. Put the licensed Formular font
-files in `assets/fonts/`. With 32 GB, both 12B models and Whisper fit in memory together.
+pulls the model and runs `pixi run check`. See `docs/dependencies.md`. Put the licensed Formular font
+files in `assets/fonts/`. With 32 GB, Gemma 3 12B and Whisper fit in memory together.
 
 Per-machine changes go in `config/settings.local.toml` (git-ignored), for example:
 
 ```toml
 [models]
-reviewer = "gemma3:27b"      # better judgement; with the translator it fills 32 GB, so Ollama swaps models
+llm = "gemma3:27b"           # better quality; about 17 GB, so keep unload_before_whisper = true
 [video]
 encoder = "videotoolbox"     # much faster renders, bitrate-based quality
 ```

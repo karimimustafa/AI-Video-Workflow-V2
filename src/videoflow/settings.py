@@ -82,7 +82,9 @@ def load(path: str | Path | None = None, local: str | Path | None = None) -> Set
             raise SettingsError(f"{loc}: not valid TOML ({e})") from e
     s = Settings(raw, ROOT)
     check_host(s.get("models", "ollama_host"), bool(s.raw["models"].get("ollama_remote_ok", False)))
-    for key in ("translator", "reviewer"):
-        if is_cloud_model(s.get("models", key)):
-            raise SettingsError(f"settings: [models] {key} = '{s.get('models', key)}' is a cloud model; only local models are allowed")
+    for old in ("translator", "reviewer", "translator_prompt"):
+        if old in s.raw.get("models", {}):
+            raise SettingsError(f"settings: [models] {old} is no longer used (spec 005): set [models] llm instead")
+    if is_cloud_model(s.get("models", "llm")):
+        raise SettingsError(f"settings: [models] llm = '{s.get('models', 'llm')}' is a cloud model; only local models are allowed")
     return s

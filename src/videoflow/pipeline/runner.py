@@ -4,9 +4,9 @@ deleted when a step fails.
 
   transcribe  Whisper on the full source video, once per video (cached)        output/_transcripts/
   cut         frame-accurate excerpt                                           <job>/<job>.mp4
-  master      excerpt words -> blocks; reviewer fixes names and terms          <job>/legendas/<job>_<src>.srt
-  translate   TranslateGemma per language, then reviewer fixes rule breaks     <job>/legendas/<job>_<lang>.srt
-  check       house-rule checks, reviewer suggestions, team validator          report.json, review.md
+  master      excerpt words -> blocks; the LLM fixes names and terms           <job>/legendas/<job>_<src>.srt
+  translate   the LLM per language, then rewrites blocks that break a rule     <job>/legendas/<job>_<lang>.srt
+  check       house-rule checks, LLM suggestions, team validator               report.json, review.md
   editorial   title + 25-45-word description per language                      <job>/<job>_editorial.md
   render      burned-in videos per format, thumbnail, check stills             <job>/horizontal|vertical|4x5/
 """
@@ -40,7 +40,7 @@ TEXT_STEPS = ("transcribe", "master", "translate", "check", "editorial")
 class Context:
     settings: Settings
     rules: HouseRules
-    models: object            # .translator / .reviewer / .summary()
+    models: object            # .llm / .summary()
     transcriber: object
     log: callable = print
 
@@ -148,7 +148,7 @@ class Job:
             raise JobError(f"spoken language '{lang}' is not a house language; set it with --language")
         raw = blocks_from_words(words, self.r)
         srt.write(raw, self.work / f"{self.spec.name}_{src}_whisper.srt")
-        master, log = review.review_master(raw, src, self.ctx.models.reviewer, self.r, self.spec.names,
+        master, log = review.review_master(raw, src, self.ctx.models.llm, self.r, self.spec.names,
                                            self.spec.speaker, self.spec.context, self.spec.questions)
         srt.write(master, self.srt_path(src))
         self.report.update(master_language=src, blocks=len(master), master_review=log)
@@ -157,20 +157,16 @@ class Job:
 
     def step_translate(self):
         src, master = self.source, srt.read(self.srt_path(self.source))
-        template = self.s.get("models", "translator_prompt")
-        targets = [l for l in self.spec.languages if l != src]
-        drafts = {}
-        for lang in targets:                 # all translator calls first, then the reviewer: fewer model swaps
-            drafts[lang] = translate.translate(master, src, lang, self.ctx.models.translator, self.r, template)
-            self.ctx.log(f"   {lang}: translated" + (f", {len(drafts[lang].untranslated)} blocks failed" if drafts[lang].untranslated else ""))
+        llm = self.ctx.models.llm
         langs = self.report.setdefault("languages", {})
-        for lang, d in drafts.items():
-            cues, fixes = review.fix_rules(master, d.cues, src, lang, self.ctx.models.reviewer, self.r,
-                                           self.spec.names, skip=d.untranslated)
+        for lang in [l for l in self.spec.languages if l != src]:
+            d = translate.translate(master, src, lang, llm, self.r, self.spec.names, self.spec.context)
+            cues, fixes = review.fix_rules(master, d.cues, src, lang, llm, self.r, self.spec.names, skip=d.untranslated)
             srt.write(cues, self.srt_path(lang))
             langs[lang] = {"file": f"legendas/{self.srt_path(lang).name}", "untranslated": d.untranslated,
-                           "translated_alone": d.single, "rule_fixes": fixes}
-            self.ctx.log(f"   {lang}: {len(fixes['fixed'])} blocks fixed by the reviewer, {len(fixes['unfixed'])} still breaking a rule")
+                           "asked_again": d.retried, "rule_fixes": fixes}
+            self.ctx.log(f"   {lang}: translated" + (f", {len(d.untranslated)} blocks failed" if d.untranslated else "")
+                         + f"; {len(fixes['fixed'])} blocks rewritten to meet a rule, {len(fixes['unfixed'])} still breaking one")
 
     def step_check(self):
         src = self.source
@@ -186,7 +182,7 @@ class Job:
             e["warnings"] = sum(i.level == "warn" for i in issues)
             e["suggestions"] = []
             if lang != src and self.s.get("pipeline", "translation_check"):
-                e["suggestions"] = review.check_translation(master, cues, src, lang, self.ctx.models.reviewer, self.r,
+                e["suggestions"] = review.check_translation(master, cues, src, lang, self.ctx.models.llm, self.r,
                                                             self.spec.names, self.spec.context)
             self.ctx.log(f"   {lang}: {e['errors']} errors, {e['warnings']} warnings, {len(e['suggestions'])} suggestions")
         validator = self.s.path("pipeline", "team_validator")
@@ -200,7 +196,7 @@ class Job:
         transcript = " ".join(c.flat for c in srt.read(self.srt_path(self.source)))
         out = {}
         for lang in [self.source] + [l for l in self.spec.languages if l != self.source]:
-            out[lang] = editorial.write(transcript, lang, self.ctx.models.reviewer, self.r, self.spec.speaker, self.spec.context)
+            out[lang] = editorial.write(transcript, lang, self.ctx.models.llm, self.r, self.spec.speaker, self.spec.context)
         (self.dir / f"{self.spec.name}_editorial.md").write_text(editorial.markdown(self.spec.name, out), encoding="utf-8")
         self.report["editorial"] = {l: {"words": e["words"], "problems": e["problems"]} for l, e in out.items()}
 
